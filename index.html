@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DocuStream - Documentales IPTV</title>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="manifest" href="manifest.json">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Roboto', sans-serif;
+            background: #0a0a0a;
+            color: #ffffff;
+            overflow-x: hidden;
+            height: 100vh;
+        }
+        
+        /* Loading Screen */
+        .loading-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #0a0a0a;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            transition: opacity 0.5s ease-out;
+        }
+        .loading-screen.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        .spinner {
+            width: 60px;
+            height: 60px;
+            border: 6px solid rgba(229, 9, 20, 0.2);
+            border-radius: 50%;
+            border-top-color: #e50914;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        /* Header */
+        .header {
+            background: linear-gradient(to bottom, rgba(0,0,0,0.7), transparent);
+            padding: 25px 50px;
+            position: fixed;
+            width: 100%;
+            top: 0;
+            z-index: 1000;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: background 0.3s;
+        }
+        .header.scrolled {
+            background: rgba(0, 0, 0, 0.9);
+        }
+        .logo {
+            font-size: 36px;
+            font-weight: 700;
+            color: #ffffff;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+        }
+        .logo span {
+            color: #e50914;
+        }
+        .nav-container {
+            display: flex;
+            align-items: center;
+            gap: 30px;
+        }
+        .search-bar {
+            display: flex;
+            align-items: center;
+            background: rgba(255,255,255,0.2);
+            border-radius: 30px;
+            padding: 10px 20px;
+            width: 400px;
+            transition: all 0.3s;
+        }
+        .search-bar:focus-within {
+            width: 450px;
+            background: rgba(255,255,255,0.25);
+            box-shadow: 0 0 15px rgba(229, 9, 20, 0.4);
+        }
+        .search-bar input {
+            background: transparent;
+            border: none;
+            color: white;
+            padding: 8px 12px;
+            width: 100%;
+            outline: none;
+            font-size: 1.4rem;
+        }
+        .favorites-btn {
+            background: transparent;
+            border: none;
+            color: #fff;
+            font-size: 1.5rem;
+            cursor: pointer;
+            position: relative;
+            padding: 10px;
+        }
+        .favorites-count {
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            background: #e50914;
+            color: white;
+            font-size: 0.9rem;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        /* Hero Section */
+        .hero {
+            height: 70vh;
+            background: linear-gradient(rgba(0,0,0,0.6), rgba(0,0,0,0.8)), url('https://images.unsplash.com/photo-1507499739999-097b590b3158?ixlib=rb-4.0.3') no-repeat center center/cover;
+            display: flex;
+            align-items: center;
+            padding: 0 8%;
+            margin-top: 80px;
+        }
+        .hero-content {
+            max-width: 700px;
+        }
+        .hero h1 {
+            font-size: 4.5rem;
+            margin-bottom: 25px;
+            line-height: 1.2;
+            text-shadow: 2px 2px 8px rgba(0,0,0,0.8);
+        }
+        .hero p {
+            font-size: 1.6rem;
+            margin-bottom: 35px;
+            color: #cccccc;
+            text-shadow: 1px 1px 6px rgba(0,0,0,0.8);
+        }
+        
+        /* Categories */
+        .categories {
+            padding: 40px 50px;
+        }
+        .category-title {
+            font-size: 2.2rem;
+            margin-bottom: 25px;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .view-favorites {
+            font-size: 1.1rem;
+            color: #e50914;
+            cursor: pointer;
+            display: none;
+        }
+        .view-favorites.active {
+            display: block;
+        }
+        .category-tabs {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 25px;
+            overflow-x: auto;
+            padding-bottom: 12px;
+            scrollbar-width: thin;
+        }
+        .category-tabs::-webkit-scrollbar {
+            height: 8px;
+        }
+        .category-tabs::-webkit-scrollbar-thumb {
+            background: #e50914;
+            border-radius: 10px;
+        }
+        .category-tab {
+            background: rgba(255,255,255,0.1);
+            padding: 15px 35px;
+            border-radius: 30px;
+            cursor: pointer;
+            white-space: nowrap;
+            font-size: 1.3rem;
+            transition: all 0.3s;
+            border: 2px solid transparent;
+        }
+        .category-tab:hover,
+        .category-tab:focus {
+            background: rgba(255,255,255,0.2);
+        }
+        .category-tab.active {
+            background: #e50914;
+        }
+        
+        /* Content Grid */
+        .content-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 30px;
+            padding: 0 50px 50px;
+        }
+        .content-card {
+            background: #1a1a1a;
+            border-radius: 10px;
+            overflow: hidden;
+            transition: transform 0.3s, box-shadow 0.3s;
+            cursor: pointer;
+            position: relative;
+            border: 2px solid transparent;
+        }
+        .content-card:hover,
+        .content-card:focus {
+            transform: scale(1.08);
+            box-shadow: 0 15px 30px rgba(0,0,0,0.4);
+        }
+        .favorite-icon {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: rgba(0, 0, 0, 0.8);
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            transition: all 0.3s;
+            border: 2px solid transparent;
+        }
+        .favorite-icon:hover,
+        .favorite-icon:focus {
+            transform: scale(1.2);
+        }
+        .favorite-icon.active {
+            color: #e50914;
+        }
+        .card-img {
+            width: 100%;
+            height: 180px;
+            object-fit: cover;
+        }
+        .card-content {
+            padding: 20px;
+        }
+        .card-title {
+            font-size: 1.4rem;
+            margin-bottom: 10px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .card-synopsis {
+            font-size: 1.1rem;
+            color: #aaaaaa;
+            margin-bottom: 12px;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .card-meta {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.9rem;
+            color: #777777;
+        }
+        .rating {
+            color: #ffc107;
+            margin-top: 6px;
+        }
+        
+        /* Player Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.9);
+            z-index: 2000;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            width: 90%;
+            max-width: 900px;
+            background: #1a1a1a;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 30px;
+            background: #0a0a0a;
+        }
+        .modal-title {
+            font-size: 1.6rem;
+        }
+        .close-modal {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 2rem;
+            cursor: pointer;
+            padding: 10px;
+            border-radius: 50%;
+            transition: background 0.3s;
+        }
+        .close-modal:hover,
+        .close-modal:focus {
+            background: rgba(255,255,255,0.1);
+        }
+        .player-container {
+            position: relative;
+            padding-top: 56.25%; /* 16:9 Aspect Ratio */
+        }
+        .player-container video {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            outline: none;
+            background: #000;
+        }
+        .modal-info {
+            padding: 25px;
+        }
+        .modal-synopsis {
+            margin: 15px 0;
+            color: #cccccc;
+            line-height: 1.7;
+            font-size: 1.2rem;
+        }
+        .modal-rating {
+            color: #ffc107;
+            margin: 12px 0;
+            font-size: 1.3rem;
+        }
+        
+        /* Favorites View */
+        .favorites-view {
+            display: none;
+            padding: 40px 50px;
+        }
+        .favorites-view.active {
+            display: block;
+        }
+        .back-button {
+            background: rgba(255,255,255,0.1);
+            border: none;
+            color: white;
+            padding: 12px 25px;
+            border-radius: 30px;
+            cursor: pointer;
+            margin-bottom: 25px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 1.3rem;
+            border: 2px solid transparent;
+        }
+        .back-button:hover,
+        .back-button:focus {
+            background: rgba(255,255,255,0.2);
+            transform: scale(1.05);
+        }
+        
+        /* Empty State */
+        .empty-state {
+            text-align: center;
+            padding: 60px 0;
+            color: #777;
+        }
+        .empty-state i {
+            font-size: 4rem;
+            margin-bottom: 20px;
+        }
+        .empty-state h3 {
+            font-size: 1.8rem;
+            margin-bottom: 12px;
+        }
+        .empty-state p {
+            font-size: 1.2rem;
+        }
+        
+        /* Focus styles for TV navigation */
+        .content-card:focus,
+        .category-tab:focus,
+        .favorite-icon:focus,
+        .back-button:focus,
+        .favorites-btn:focus,
+        .close-modal:focus,
+        .search-bar input:focus {
+            outline: 4px solid #e50914 !important;
+            border-color: #e50914;
+            box-shadow: 0 0 15px rgba(229, 9, 20, 0.6);
+            transform: scale(1.08);
+            z-index: 10;
+        }
+
+        /* Responsive for TV */
+        @media (max-width: 1920px) and (max-height: 1080px) {
+            .card-title { font-size: 1.5rem; }
+            .card-synopsis { font-size: 1.2rem; }
+            .hero h1 { font-size: 4rem; }
+            .hero p { font-size: 1.5rem; }
+            .category-tab { font-size: 1.4rem; padding: 18px 40px; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Loading Screen -->
+    <div class="loading-screen" id="loadingScreen">
+        <div class="spinner"></div>
+    </div>
+
+    <!-- Header -->
+    <header class="header" id="mainHeader">
+        <a href="#" class="logo">Docu<span>Stream</span></a>
+        <div class="nav-container">
+            <div class="search-bar">
+                <i class="fas fa-search"></i>
+                <input type="text" placeholder="Buscar documentales..." id="searchInput">
+            </div>
+            <button class="favorites-btn" id="favoritesBtn" tabindex="0">
+                <i class="fas fa-heart"></i>
+                <span class="favorites-count" id="favoritesCount">0</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Hero Section -->
+    <section class="hero">
+        <div class="hero-content">
+            <h1>Explora el Mundo con Nuestros Documentales</h1>
+            <p>Descubre historias reales, naturaleza salvaje, ciencia y tecnología en nuestra colección premium de documentales en streaming.</p>
+        </div>
+    </section>
+
+    <!-- Categories -->
+    <section class="categories" id="categoriesSection">
+        <h2 class="category-title">
+            Categorías
+            <span class="view-favorites" id="viewFavorites">Ver todos</span>
+        </h2>
+        <div class="category-tabs">
+            <div class="category-tab active" data-category="Todos" tabindex="0">Todos</div>
+            <div class="category-tab" data-category="Naturaleza" tabindex="0">Naturaleza</div>
+            <div class="category-tab" data-category="Ciencia" tabindex="0">Ciencia</div>
+            <div class="category-tab" data-category="Historia" tabindex="0">Historia</div>
+            <div class="category-tab" data-category="Tecnología" tabindex="0">Tecnología</div>
+            <div class="category-tab" data-category="Viajes" tabindex="0">Viajes</div>
+            <div class="category-tab" data-category="Arte" tabindex="0">Arte</div>
+        </div>
+    </section>
+
+    <!-- Content Grid -->
+    <section class="content-grid" id="contentGrid">
+        <!-- Documentales se cargarán aquí dinámicamente -->
+    </section>
+
+    <!-- Favorites View -->
+    <section class="favorites-view" id="favoritesView">
+        <button class="back-button" id="backButton" tabindex="0">
+            <i class="fas fa-arrow-left"></i> Volver a categorías
+        </button>
+        <h2 class="category-title">Tus documentales favoritos</h2>
+        <div class="content-grid" id="favoritesGrid">
+            <!-- Favoritos se cargarán aquí dinámicamente -->
+        </div>
+    </section>
+
+    <!-- Player Modal -->
+    <div class="modal" id="playerModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title" id="modalTitle">Título del Documental</h3>
+                <button class="close-modal" tabindex="0">&times;</button>
+            </div>
+            <div class="player-container">
+                <video id="videoPlayer" controls></video>
+            </div>
+            <div class="modal-info">
+                <div class="modal-rating" id="modalRating">
+                    <i class="fas fa-star"></i>
+                    <i class="fas fa-star"></i>
+                    <i class="fas fa-star"></i>
+                    <i class="fas fa-star"></i>
+                    <i class="far fa-star"></i>
+                </div>
+                <p class="modal-synopsis" id="modalSynopsis">Sinopsis del documental...</p>
+                <div class="card-meta">
+                    <span><i class="fas fa-clock"></i> <span id="modalDuration">90 min</span></span>
+                    <span><i class="fas fa-calendar"></i> <span id="modalYear">2023</span></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ===== Código de la app (igual que antes) =====
+        const m3uContent = `#EXTM3U
+#EXTINF:-1 tvg-id="naturaleza1" tvg-logo="https://images.unsplash.com/photo-1475924156734-496f6cac6ec1?ixlib=rb-4.0.3&auto=format&fit=crop&w=500" group-title="Naturaleza",Secretos del Océano
+https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4
+#EXTINF:-1 tvg-id="ciencia1" tvg-logo="https://images.unsplash.com/photo-1532094349884-543bc11b234d?ixlib=rb-4.0.3&auto=format&fit=crop&w=500" group-title="Ciencia",Viaje a la Cuántica
+https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4
+#EXTINF:-1 tvg-id="historia1" tvg-logo="https://images.unsplash.com/photo-1501139083538-0139583c060f?ixlib=rb-4.0.3&auto=format&fit=crop&w=500" group-title="Historia",Civilizaciones Antiguas
+https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4
+#EXTINF:-1 tvg-id="tecnologia1" tvg-logo="https://images.unsplash.com/photo-1550751827-4bd374c3f58b?ixlib=rb-4.0.3&auto=format&fit=crop&w=500" group-title="Tecnología",Futuro Digital
+https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4
+#EXTINF:-1 tvg-id="viajes1" tvg-logo="https://images.unsplash.com/photo-1503220317375-aaad61436b1b?ixlib=rb-4.0.3&auto=format&fit=crop&w=500" group-title="Viajes",Mundo Extremo
+https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4
+#EXTINF:-1 tvg-id="arte1" tvg-logo="https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?ixlib=rb-4.0.3&auto=format&fit=crop&w=500" group-title="Arte",Maestros del Renacimiento
+https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4
+#EXTINF:-1 tvg-id="naturaleza2" tvg-logo="https://images.unsplash.com/photo-1441974231531-c6227db76b6e?ixlib=rb-4.0.3&auto=format&fit=crop&w=500" group-title="Naturaleza",Bosques Místicos
+https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4
+#EXTINF:-1 tvg-id="ciencia2" tvg-logo="https://images.unsplash.com/photo-1581091226033-d5c48150dbaa?ixlib=rb-4.0.3&auto=format&fit=crop&w=500" group-title="Ciencia",Universo Desconocido
+https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4`;
+
+        function parseM3U(content) {
+            const lines = content.trim().split('\n');
+            const items = [];
+            let currentItem = null;
+            for (let i = 0; i < lines.length; i++) {
+                const line = lines[i].trim();
+                if (line.startsWith('#EXTINF:')) {
+                    const match = line.match(/#EXTINF:(-?\d+)\s*(?:tvg-id="([^"]*)")?\s*(?:tvg-logo="([^"]*)")?\s*(?:group-title="([^"]*)")?,(.+)/);
+                    if (match) {
+                        currentItem = {
+                            duration: match[1],
+                            id: match[2] || '',
+                            logo: match[3] || 'https://images.unsplash.com/photo-1541531455306-a100843e8053?ixlib=rb-4.0.3&auto=format&fit=crop&w=500',
+                            group: match[4] || 'General',
+                            title: match[5] || 'Documental sin título',
+                            url: '',
+                            synopsis: generateSynopsis(match[5] || 'Documental sin título'),
+                            rating: Math.floor(Math.random() * 3) + 3
+                        };
+                    }
+                } else if (line.startsWith('http') && currentItem) {
+                    currentItem.url = line;
+                    items.push(currentItem);
+                    currentItem = null;
+                }
+            }
+            return items;
+        }
+
+        function generateSynopsis(title) {
+            const synopses = [
+                `Un fascinante documental que explora ${title.toLowerCase()} desde una perspectiva única.`,
+                `Este documental ofrece una mirada profunda a ${title.toLowerCase()}, revelando secretos asombrosos.`,
+                `Acompaña a los expertos en este viaje extraordinario a través de ${title.toLowerCase()}.`,
+                `Descubre los secretos mejor guardados de ${title.toLowerCase()} en este documental excepcional.`,
+                `${title} como nunca antes lo habías visto. Narrativa cinematográfica de primera clase.`
+            ];
+            return synopses[Math.floor(Math.random() * synopses.length)];
+        }
+
+        function renderDocumentaries(documentaries, containerId = 'contentGrid') {
+            const grid = document.getElementById(containerId);
+            grid.innerHTML = '';
+            if (documentaries.length === 0) {
+                grid.innerHTML = `
+                    <div class="empty-state">
+                        <i class="fas fa-film"></i>
+                        <h3>No se encontraron documentales</h3>
+                        <p>Intenta con otros criterios de búsqueda</p>
+                    </div>
+                `;
+                return;
+            }
+            documentaries.forEach(doc => {
+                const isFavorite = favorites.has(doc.title);
+                const stars = generateStarRating(doc.rating);
+                const card = document.createElement('div');
+                card.className = 'content-card';
+                card.tabIndex = 0;
+                card.innerHTML = `
+                    <div class="favorite-icon ${isFavorite ? 'active' : ''}" data-title="${doc.title}" tabindex="0">
+                        <i class="${isFavorite ? 'fas' : 'far'} fa-heart"></i>
+                    </div>
+                    <img src="${doc.logo}" alt="${doc.title}" class="card-img">
+                    <div class="card-content">
+                        <h3 class="card-title">${doc.title}</h3>
+                        <p class="card-synopsis">${doc.synopsis}</p>
+                        <div class="rating">${stars}</div>
+                        <div class="card-meta">
+                            <span><i class="fas fa-clock"></i> ${doc.duration === '-1' ? 'Live' : doc.duration + ' min'}</span>
+                            <span>${doc.group}</span>
+                        </div>
+                    </div>
+                `;
+                card.addEventListener('click', () => openPlayer(doc));
+                card.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') openPlayer(doc);
+                });
+                const favoriteIcon = card.querySelector('.favorite-icon');
+                favoriteIcon.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    toggleFavorite(doc);
+                    favoriteIcon.innerHTML = `<i class="${favorites.has(doc.title) ? 'fas' : 'far'} fa-heart"></i>`;
+                    favoriteIcon.classList.toggle('active', favorites.has(doc.title));
+                    updateFavoritesCount();
+                });
+                favoriteIcon.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.stopPropagation();
+                        toggleFavorite(doc);
+                        favoriteIcon.innerHTML = `<i class="${favorites.has(doc.title) ? 'fas' : 'far'} fa-heart"></i>`;
+                        favoriteIcon.classList.toggle('active', favorites.has(doc.title));
+                        updateFavoritesCount();
+                    }
+                });
+                grid.appendChild(card);
+            });
+        }
+
+        function generateStarRating(rating) {
+            let stars = '';
+            for (let i = 1; i <= 5; i++) {
+                stars += `<i class="${i <= rating ? 'fas' : 'far'} fa-star"></i>`;
+            }
+            return stars;
+        }
+
+        function openPlayer(documentary) {
+            const modal = document.getElementById('playerModal');
+            const video = document.getElementById('videoPlayer');
+            const title = document.getElementById('modalTitle');
+            const synopsis = document.getElementById('modalSynopsis');
+            const rating = document.getElementById('modalRating');
+            title.textContent = documentary.title;
+            synopsis.textContent = documentary.synopsis;
+            rating.innerHTML = generateStarRating(documentary.rating);
+            document.getElementById('modalDuration').textContent = documentary.duration === '-1' ? 'Live' : documentary.duration + ' min';
+            document.getElementById('modalYear').textContent = new Date().getFullYear();
+            video.src = documentary.url;
+            video.load();
+            modal.style.display = 'flex';
+            setTimeout(() => video.play().catch(e => console.log('Autoplay bloqueado:', e)), 500);
+        }
+
+        function closePlayer() {
+            const modal = document.getElementById('playerModal');
+            const video = document.getElementById('videoPlayer');
+            video.pause();
+            video.src = '';
+            modal.style.display = 'none';
+        }
+
+        function filterByCategory(category) {
+            document.querySelectorAll('.category-tab').forEach(tab => tab.classList.remove('active'));
+            event.target.classList.add('active');
+            if (category === 'Todos') {
+                renderDocumentaries(documentaries);
+            } else {
+                const filtered = documentaries.filter(doc => doc.group === category);
+                renderDocumentaries(filtered);
+            }
+        }
+
+        let favorites = new Set(JSON.parse(localStorage.getItem('docustream-favorites')) || []);
+        
+        function toggleFavorite(documentary) {
+            if (favorites.has(documentary.title)) {
+                favorites.delete(documentary.title);
+            } else {
+                favorites.add(documentary.title);
+            }
+            localStorage.setItem('docustream-favorites', JSON.stringify([...favorites]));
+            if (document.getElementById('favoritesView').classList.contains('active')) {
+                showFavorites();
+            }
+        }
+        
+        function updateFavoritesCount() {
+            document.getElementById('favoritesCount').textContent = favorites.size;
+        }
+        
+        function showFavorites() {
+            const favDocs = documentaries.filter(doc => favorites.has(doc.title));
+            document.getElementById('categoriesSection').style.display = 'none';
+            document.getElementById('contentGrid').style.display = 'none';
+            document.getElementById('favoritesView').classList.add('active');
+            renderDocumentaries(favDocs, 'favoritesGrid');
+            if (favDocs.length === 0) {
+                document.getElementById('favoritesGrid').innerHTML = `
+                    <div class="empty-state">
+                        <i class="fas fa-heart"></i>
+                        <h3>No tienes favoritos aún</h3>
+                        <p>Haz clic en el corazón para agregar documentales</p>
+                    </div>
+                `;
+            }
+        }
+        
+        function hideFavorites() {
+            document.getElementById('categoriesSection').style.display = 'block';
+            document.getElementById('contentGrid').style.display = 'grid';
+            document.getElementById('favoritesView').classList.remove('active');
+            const activeCategory = document.querySelector('.category-tab.active').dataset.category;
+            if (activeCategory === 'Todos') {
+                renderDocumentaries(documentaries);
+            } else {
+                const filtered = documentaries.filter(doc => doc.group === activeCategory);
+                renderDocumentaries(filtered);
+            }
+        }
+
+        let documentaries = [];
+        
+        function initApp() {
+            setTimeout(() => {
+                documentaries = parseM3U(m3uContent);
+                renderDocumentaries(documentaries);
+                updateFavoritesCount();
+                document.getElementById('loadingScreen').classList.add('hidden');
+            }, 1500);
+        }
+
+        // Event listeners
+        document.addEventListener('DOMContentLoaded', initApp);
+        document.querySelector('.close-modal').addEventListener('click', closePlayer);
+        document.getElementById('playerModal').addEventListener('click', (e) => {
+            if (e.target === document.getElementById('playerModal')) closePlayer();
+        });
+        
+        document.querySelectorAll('.category-tab').forEach(tab => {
+            tab.addEventListener('click', (e) => filterByCategory(e.target.dataset.category));
+            tab.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') filterByCategory(e.target.dataset.category);
+            });
+        });
+        
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+            const searchTerm = e.target.value.toLowerCase();
+            if (searchTerm === '') {
+                const activeCategory = document.querySelector('.category-tab.active').dataset.category;
+                if (activeCategory === 'Todos') renderDocumentaries(documentaries);
+                else renderDocumentaries(documentaries.filter(doc => doc.group === activeCategory));
+            } else {
+                const filtered = documentaries.filter(doc => 
+                    doc.title.toLowerCase().includes(searchTerm) || 
+                    doc.group.toLowerCase().includes(searchTerm) || 
+                    doc.synopsis.toLowerCase().includes(searchTerm)
+                );
+                renderDocumentaries(filtered);
+            }
+        });
+        
+        document.getElementById('favoritesBtn').addEventListener('click', showFavorites);
+        document.getElementById('backButton').addEventListener('click', hideFavorites);
+
+        window.addEventListener('scroll', () => {
+            const header = document.getElementById('mainHeader');
+            if (window.scrollY > 50) header.classList.add('scrolled');
+            else header.classList.remove('scrolled');
+        });
+
+        // Control remoto
+        document.addEventListener('keydown', (e) => {
+            const active = document.activeElement;
+            if (e.key === 'Enter') active.click();
+            if (e.key === 'Backspace' || e.key === 'Escape') {
+                const modal = document.getElementById('playerModal');
+                if (modal.style.display === 'flex') closePlayer();
+                else if (document.getElementById('favoritesView').classList.contains('active')) hideFavorites();
+            }
+        });
+
+        // ===== Registro del Service Worker =====
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('service-worker.js')
+                    .then(reg => console.log('✅ SW registrado:', reg.scope))
+                    .catch(err => console.log('❌ Error al registrar SW:', err));
+            });
+        }
+    </script>
+</body>
+</html>
